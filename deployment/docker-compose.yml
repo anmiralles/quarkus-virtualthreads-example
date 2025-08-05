@@ -1,0 +1,112 @@
+services:
+  prometheus:
+    image: quay.io/prometheus/prometheus:latest
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus_scrape_configs.yml:/etc/prometheus/prometheus.yml
+    networks:
+      - my-network
+
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    container_name: jaeger
+    ports:
+      - "16686:16686" # Jaeger UI
+      - "4317:4317"   # OTLP gRPC receiver
+      - "4318:4318"   # OTLP HTTP receiver
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+    networks:
+      - my-network
+
+#  promtail:
+#    image: grafana/promtail:latest
+#    container_name: promtail
+#    restart: unless-stopped
+#    command: -config.file=/etc/promtail/config.yaml
+#    volumes:
+#      - /var/lib/containers:/var/lib/containers:ro
+#      - ./promtail-config.yaml:/etc/promtail/config.yaml:ro
+#      - /tmp:/tmp
+#    ports:
+#      - 9080:9080
+#    privileged: true
+#    networks:
+#      - my-network
+
+#  loki:
+#    image: grafana/loki:latest
+#    container_name: loki
+#    ports:
+#      - "3100:3100"
+#    command: -config.file=/etc/loki/local-config.yaml
+#    networks:
+#      - my-network
+
+  grafana:
+    environment:
+      - GF_PATHS_PROVISIONING=/etc/grafana/provisioning
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+    entrypoint:
+      - sh
+      - -euc
+      - |
+        mkdir -p /etc/grafana/provisioning/datasources
+        cat <<EOF > /etc/grafana/provisioning/datasources/ds.yaml
+        apiVersion: 1
+        datasources:
+        - name: Prometheus
+          type: prometheus
+          access: proxy
+          orgId: 1
+          url: http://prometheus:9090
+          basicAuth: false
+          isDefault: true
+          version: 1
+          editable: false
+        EOF
+        /run.sh
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    networks:
+      - my-network
+
+  application-db:
+    image: postgres:latest
+    container_name: application-db
+    ports:
+      - 5432:5432
+    healthcheck:
+      test: "pg_isready -U test -d applications"
+      interval: 2s
+      timeout: 20s
+      retries: 10
+    environment:
+      - POSTGRES_USER=test
+      - POSTGRES_PASSWORD=test
+      - POSTGRES_DB=applications
+      - PGPASSWORD=postgrespw
+    networks:
+      - my-network
+
+  quarkus-applications:
+    image: quay.io/rh-ee-amiralle/quarkus-applications:1.0
+    container_name: quarkus-applications
+    ports:
+      - 8080:8080
+    environment:
+      - QUARKUS_DATASOURCE_JDBC_URL=jdbc:postgresql://application-db:5432/applications
+    depends_on:
+      - application-db
+    networks:
+      - my-network
+
+networks:
+  my-network:
+    name: microservices-network
+    external: true
