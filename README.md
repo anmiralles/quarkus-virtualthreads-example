@@ -1,61 +1,64 @@
-# quarkus-virtualthreads-example
+# Quarkus Virtual Threads Example
 
-This project uses Quarkus, the Supersonic Subatomic Java Framework.
+This project demonstrates **Java 21 Virtual Threads** with Quarkus to achieve better performance in I/O-intensive applications.
 
-If you want to learn more about Quarkus, please visit its website: <https://quarkus.io/>.
+## About Virtual Threads & Quarkus
 
-## Running the application in dev mode
+**Virtual Threads** (Project Loom) are lightweight threads that dramatically reduce the cost of blocking operations. Unlike traditional platform threads, virtual threads are managed by the JVM and can scale to millions of instances with minimal overhead.
 
-You can run your application in dev mode that enables live coding using:
+**Quarkus** makes virtual threads simple to use with the `@RunOnVirtualThread` annotation, automatically executing your REST endpoints on virtual threads for improved throughput in blocking scenarios.
 
-```shell script
-./mvnw quarkus:dev
-```
+This example shows a REST API managing application entities with PostgreSQL database operations, demonstrating how virtual threads improve performance under load.
 
-> **_NOTE:_**  Quarkus now ships with a Dev UI, which is available in dev mode only at <http://localhost:8080/q/dev/>.
+For detailed information about Virtual Threads in Quarkus, see the [official guide](https://quarkus.io/guides/virtual-threads).
 
-## Packaging and running the application
+## Quick Start
 
-The application can be packaged using:
+### 1. Package and Build Container Image
+First, package the application and build the container image:
 
-```shell script
+```bash
+# Package the application
 ./mvnw package
+
+# Build the container image
+podman build -f src/main/docker/Dockerfile.jvm -t quay.io/rh-ee-amiralle/quarkus-applications:1.0 .
 ```
 
-It produces the `quarkus-run.jar` file in the `target/quarkus-app/` directory.
-Be aware that it’s not an _über-jar_ as the dependencies are copied into the `target/quarkus-app/lib/` directory.
+### 2. Start Complete Stack
+Start all services including the application container:
 
-The application is now runnable using `java -jar target/quarkus-app/quarkus-run.jar`.
-
-If you want to build an _über-jar_, execute the following command:
-
-```shell script
-./mvnw package -Dquarkus.package.jar.type=uber-jar
+```bash
+cd deployment
+podman-compose up -d
 ```
 
-The application, packaged as an _über-jar_, is now runnable using `java -jar target/*-runner.jar`.
+This will start:
+- PostgreSQL database
+- Quarkus application container
+- Prometheus (metrics)
+- Grafana (dashboards)
+- Jaeger (tracing)
 
-## Creating a native executable
+### 3. Monitor Performance
+- **Grafana**: http://localhost:3000 (dashboards and metrics)
+- **Prometheus**: http://localhost:9090 (raw metrics)
+- **Jaeger**: http://localhost:16686 (distributed tracing)
 
-You can create a native executable using:
+## Performance Results
 
-```shell script
-./mvnw package -Dnative
-```
+Load testing with JMeter demonstrates the benefits of virtual threads. The following captures show system performance under load:
 
-Or, if you don't have GraalVM installed, you can run the native executable build in a container using:
+| Metric | Image |
+|--------|-------|
+| **HTTP Endpoints** | ![HTTP Endpoints](images/http-endpoints.png) |
+| **CPU Usage** | ![CPU Usage](images/cpu-usage.png) |
+| **JVM Memory** | ![JVM Memory](images/jvm-memory.png) |
+| **Thread Usage** | ![Threads](images/threads.png) |
+| **JMeter Report** | ![JMeter Report](images/jmeter-report.png) |
 
-```shell script
-./mvnw package -Dnative -Dquarkus.native.container-build=true
-```
-
-You can then execute your native executable with: `./target/quarkus-virtualthreads-example-1.0-SNAPSHOT-runner`
-
-If you want to learn more about building native executables, please consult <https://quarkus.io/guides/maven-tooling>.
+Virtual threads enable handling more concurrent requests with lower resource consumption compared to traditional platform threads.
 
 ## Related Guides
 
-- REST Jackson ([guide](https://quarkus.io/guides/rest#json-serialisation)): Jackson serialization support for Quarkus
-  REST. This extension is not compatible with the quarkus-resteasy extension, or any of the extensions that depend on it
-- Messaging - Kafka Connector ([guide](https://quarkus.io/guides/kafka-getting-started)): Connect to Kafka with Reactive
-  Messaging
+- [Virtual Threads](https://quarkus.io/guides/virtual-threads): Complete guide to using Virtual Threads in Quarkus applications
